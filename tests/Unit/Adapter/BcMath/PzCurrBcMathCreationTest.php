@@ -29,7 +29,7 @@ final class PzCurrBcMathCreationTest extends TestCase
     {
         $m = (new PzCurrBcMath())->of(100, 'BRL');
 
-        $this->assertSame('100', $m->getAmount());
+        $this->assertSame('100.00', $m->getAmount());
         $this->assertSame('BRL', $m->getCurrency()->code);
     }
 
@@ -37,7 +37,7 @@ final class PzCurrBcMathCreationTest extends TestCase
     {
         $m = (new PzCurrBcMath())->of('0', 'BRL');
 
-        $this->assertSame('0', $m->getAmount());
+        $this->assertSame('0.00', $m->getAmount());
         $this->assertTrue($m->isZero());
     }
 
@@ -170,7 +170,7 @@ final class PzCurrBcMathCreationTest extends TestCase
     {
         $m = (new PzCurrBcMath())->zero('BRL');
 
-        $this->assertSame('0', $m->getAmount());
+        $this->assertSame('0.00', $m->getAmount());
         $this->assertTrue($m->isZero());
         $this->assertSame('BRL', $m->getCurrency()->code);
     }
@@ -242,5 +242,21 @@ final class PzCurrBcMathCreationTest extends TestCase
         $this->assertSame('10.00', $original->getAmount());
         $this->assertSame('15.00', $copy->getAmount());
         $this->assertNotSame($original, $copy);
+    }
+
+    public function test_amount_is_completed_to_the_scale_and_shown_that_way(): void
+    {
+        $this->assertSame('19.90', (new PzCurrBcMath())->of('19.9', 'BRL')->getAmount());
+        $this->assertSame('R$ 19,90', (new PzCurrBcMath())->of('19.9', 'BRL')->format());
+        $this->assertSame('R$ 10,00', (new PzCurrBcMath())->of(10, 'BRL')->format());
+    }
+
+    public function test_never_returns_negative_zero(): void
+    {
+        $this->assertSame('0.00', (new PzCurrBcMath())->of('0.00', 'BRL')->subtract('0.001')->getAmount());
+        $this->assertSame('0.00', (new PzCurrBcMath())->of('-0.001', 'BRL')->getAmount());
+        $this->assertSame('0.00', (new PzCurrBcMath())->of('-0.01', 'BRL')->multiply('0.1')->getAmount());
+        $this->assertSame('R$ 0,00', (new PzCurrBcMath())->of('0.00', 'BRL')->subtract('0.001')->format());
+        $this->assertSame('0.00', (new PzCurrBcMath())->of('0.00', 'BRL')->negated()->getAmount());
     }
 }

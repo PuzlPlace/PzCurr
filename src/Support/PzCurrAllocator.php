@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Puzl\PzCurr\Support;
 
+use Puzl\PzCurr\Adapter\BcMath\PzCurrBcMath;
 use Puzl\PzCurr\Exception\PzCurrDivisionByZeroException;
 use Puzl\PzCurr\Exception\PzCurrInvalidAmountException;
 
@@ -128,9 +129,7 @@ final class PzCurrAllocator
     private static function ratioToString(int|float|string $ratio): string
     {
         if (is_float($ratio)) {
-            $formatted = number_format($ratio, 14, '.', '');
-
-            return rtrim(rtrim($formatted, '0'), '.');
+            return PzCurrBcMath::floatToString($ratio);
         }
 
         return (string) $ratio;

@@ -110,7 +110,11 @@ final class PzCurrFormatter
      */
     private function formatWithIntl(string $amount, PzCurrCurrency $currency, string $locale): string
     {
+        // Mostra as casas do valor (escala da instância), sem o arredondamento próprio do intl.
+        $decimals  = str_contains($amount, '.') ? strlen(substr($amount, strpos($amount, '.') + 1)) : 0;
         $formatter = new \NumberFormatter($locale, \NumberFormatter::CURRENCY);
+        $formatter->setAttribute(\NumberFormatter::MIN_FRACTION_DIGITS, $decimals);
+        $formatter->setAttribute(\NumberFormatter::MAX_FRACTION_DIGITS, $decimals);
         $result    = $formatter->formatCurrency((float) $amount, $currency->code);
 
         if ($result === false) {

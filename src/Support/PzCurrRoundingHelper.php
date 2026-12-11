@@ -16,7 +16,8 @@ use Puzl\PzCurr\Exception\PzCurrRoundingNecessaryException;
 final class PzCurrRoundingHelper
 {
     /**
-     * Arredonda a string decimal $amount para $scale casas usando $mode.
+     * Arredonda a string decimal $amount para $scale casas usando $mode. O resultado sempre tem
+     * exatamente $scale casas (`19.9` em 2 casas → `19.90`) e nunca é zero negativo (`-0.00` → `0.00`).
      *
      * @throws PzCurrRoundingNecessaryException quando $mode é UNNECESSARY e arredondamento seria necessário.
      */
@@ -35,9 +36,9 @@ final class PzCurrRoundingHelper
             $decPart = '';
         }
 
-        // Já cabe na escala alvo — sem arredondamento.
+        // Já cabe na escala alvo — sem arredondamento, só completa as casas.
         if (strlen($decPart) <= $scale) {
-            return $amount;
+            return self::normalize(self::buildTruncated($negative, $intPart, $decPart, $scale));
         }
 
         $guideDigit = (int) $decPart[$scale];
@@ -50,12 +51,12 @@ final class PzCurrRoundingHelper
             if ($hasNonZeroExcess) {
                 throw PzCurrRoundingNecessaryException::forScale($amount, $scale);
             }
-            return $truncated;
+            return self::normalize($truncated);
         }
 
         // Sem excesso além da escala; truncamento é exato.
         if (!$hasNonZeroExcess) {
-            return $truncated;
+            return self::normalize($truncated);
         }
 
         // Unidade na última casa da escala alvo (ULP).
@@ -65,7 +66,7 @@ final class PzCurrRoundingHelper
         // Valor arredondado uma ULP para longe de zero.
         $roundedUp = bcadd($truncated, $addend, $scale);
 
-        return match ($mode) {
+        return self::normalize(match ($mode) {
             PzCurrRoundingModeEnum::DOWN => $truncated,
 
             PzCurrRoundingModeEnum::UP => $roundedUp,
@@ -96,7 +97,15 @@ final class PzCurrRoundingHelper
 
             // UNNECESSARY já tratado acima; ramo inalcançável.
             PzCurrRoundingModeEnum::UNNECESSARY => $truncated,
-        };
+        });
+    }
+
+    /** Zero negativo (`-0.00`, `-0`) vira zero sem sinal. */
+    private static function normalize(string $amount): string
+    {
+        return str_starts_with($amount, '-') && trim(substr($amount, 1), '0.') === ''
+            ? substr($amount, 1)
+            : $amount;
     }
 
     /** Retorna o valor truncado em direção a zero na escala informada. */
