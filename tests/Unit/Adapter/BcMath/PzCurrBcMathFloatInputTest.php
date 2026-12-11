@@ -7,6 +7,7 @@ namespace Puzl\PzCurr\Tests\Unit\Adapter\BcMath;
 use PHPUnit\Framework\TestCase;
 use Puzl\PzCurr\Adapter\BcMath\PzCurrBcMath;
 use Puzl\PzCurr\Enum\PzCurrCurrencyEnum;
+use Puzl\PzCurr\Enum\PzCurrRoundingModeEnum;
 use Puzl\PzCurr\Exception\PzCurrFloatNotAllowedException;
 
 /**
@@ -82,12 +83,70 @@ final class PzCurrBcMathFloatInputTest extends TestCase
         $this->assertSame('5.00', $m->getAmount());
     }
 
+    public function test_float_operand_below_the_scale_gives_the_same_result_as_string(): void
+    {
+        $this->assertSame('10.01', $this->lenient()->of('10.00', PzCurrCurrencyEnum::BRL)->add(0.004, 0.004)->getAmount());
+        $this->assertSame('9.99', $this->lenient()->of('10.00', PzCurrCurrencyEnum::BRL)->subtract(0.005, 0.005)->getAmount());
+        $this->assertTrue($this->lenient()->of('0.00', PzCurrCurrencyEnum::BRL)->isLessThan(0.004));
+        $this->assertFalse($this->lenient()->of('0.00', PzCurrCurrencyEnum::BRL)->isEqualTo(0.004));
+        $this->assertTrue($this->lenient()->of('1.00', PzCurrCurrencyEnum::BRL)->isGreaterThan(0.999));
+    }
+
+    public function test_float_noise_is_ignored(): void
+    {
+        $this->assertTrue($this->lenient()->of('0.30', PzCurrCurrencyEnum::BRL)->isEqualTo(0.1 + 0.2));
+        $this->assertSame('0.30', $this->lenient()->of(0.1 + 0.2, PzCurrCurrencyEnum::BRL)->getAmount());
+        $this->assertSame('3.00', $this->lenient()->of('10.00', PzCurrCurrencyEnum::BRL)->multiply(0.1 + 0.2)->getAmount());
+    }
+
+    public function test_float_amount_follows_the_rounding_mode_like_string(): void
+    {
+        $down = (new PzCurrBcMath(PzCurrRoundingModeEnum::DOWN))->of(1.239, PzCurrCurrencyEnum::BRL)->getAmount();
+
+        $this->assertSame('1.23', $down);
+        $this->assertSame('1.13', $this->lenient()->of(1.125, PzCurrCurrencyEnum::BRL)->getAmount());
+    }
+
+    public function test_float_ratio_in_allocate_keeps_small_values(): void
+    {
+        $parts = $this->lenient()->of('1.00', PzCurrCurrencyEnum::BRL)->allocate([1.0E-15, 1.0E-15]);
+
+        $this->assertSame(['0.50', '0.50'], array_map(fn ($p) => $p->getAmount(), $parts));
+    }
+
+    public function test_float_factor_is_not_rounded_to_the_scale(): void
+    {
+        $this->assertSame('333.00', $this->lenient()->of('1000.00', PzCurrCurrencyEnum::BRL)->multiply(0.333)->getAmount());
+        $this->assertSame('0.17', $this->lenient()->of('10.00', PzCurrCurrencyEnum::BRL)->multiply(0.0165)->getAmount());
+        $this->assertSame('2500.00', $this->lenient()->of('10.00', PzCurrCurrencyEnum::BRL)->divide(0.004)->getAmount());
+        $this->assertSame('0.001', $this->lenient()->of('0.010', PzCurrCurrencyEnum::BRL, 3)->mod(0.003)->getAmount());
+        $this->assertSame('0.00', $this->lenient()->of('10.00', PzCurrCurrencyEnum::BRL)->multiply(1.0E-10)->getAmount());
+    }
+
     public function test_classic_float_precision_issue_is_handled(): void
     {
         // 0.1 + 0.2 com floats nativos = 0.30000000000000004; aqui some o drift.
         $m = $this->lenient()->of(0.1, PzCurrCurrencyEnum::BRL)->add(0.2);
 
         $this->assertSame('0.30', $m->getAmount());
+    }
+
+    public function test_float_with_ten_places_has_no_binary_noise(): void
+    {
+        $this->assertSame('519540.8000000000', $this->lenient()->of(519540.8, PzCurrCurrencyEnum::BRL, 10)->getAmount());
+    }
+
+    public function test_float_half_cases_keep_half_up(): void
+    {
+        foreach ([[1.005, '1.01'], [2.675, '2.68'], [0.125, '0.13'], [-1.005, '-1.01'], [1.0049999, '1.00']] as [$value, $expected]) {
+            $this->assertSame($expected, $this->lenient()->of($value, PzCurrCurrencyEnum::BRL)->getAmount());
+        }
+    }
+
+    public function test_float_in_scientific_notation(): void
+    {
+        $this->assertSame('0.0000000001', $this->lenient()->of(1e-10, PzCurrCurrencyEnum::BRL, 10)->getAmount());
+        $this->assertSame('0.00', $this->lenient()->of(1e-10, PzCurrCurrencyEnum::BRL)->getAmount());
     }
 
     public function test_float_in_comparisons(): void

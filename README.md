@@ -26,8 +26,18 @@ Após um deploy com sucesso, o link acima passa a abrir o site (em geral em ~1 m
 ## Instalação
 
 ```bash
-composer require puzl/pzcurr
+composer require puzl/pzcurr:^1.0
 ```
+
+`^1.0` aceita qualquer `v1.x.y` e nunca sobe para `v2` sozinho.
+
+### Versionamento
+
+Cada push na branch `production` com os testes verdes gera automaticamente uma
+tag e um release no GitHub (`v1.0.0`, `v1.0.1`, …) — ver
+[`.github/workflows/tests.yml`](.github/workflows/tests.yml). O incremento é
+sempre de patch. Para subir minor/major, crie a tag uma vez na mão
+(`git tag v1.1.0 && git push origin v1.1.0`) e o cálculo segue a partir dela.
 
 O **auto-discovery** do Laravel registra o `PzCurrServiceProvider` automaticamente.
 Nenhuma configuração manual é obrigatória.
@@ -260,9 +270,22 @@ aceitam `string`, `int` e também **`float`**. O ideal é sempre passar **string
 pois o `float` já chega com a imprecisão do IEEE 754. Mas, para conveniência, o `float` é aceito por
 padrão e convertido para string **da forma mais determinística possível**.
 
-**Como o float é convertido:** via `number_format($valor, $escalaDaInstancia, '.', '')` — ou seja,
-arredondado pela **escala da instância**, sem notação científica e sem depender de
-`serialize_precision`. A escala manda; o resultado é previsível.
+**Como o float é convertido:** com os 15 dígitos significativos que o float guarda de confiável
+(nunca menos casas que a escala da instância), sem notação científica e sem o ruído binário
+(`0.1 + 0.2` vira `0.3`). O float **não** é arredondado pela escala antes da conta: o resultado
+é o mesmo da string equivalente.
+
+```php
+$brl = PzCurrFactory::make()->of('10.00', PzCurrCurrencyEnum::BRL);
+$brl->copy()->multiply(0.0165)->getAmount();   // '0.17' (igual a multiply('0.0165'))
+$brl->copy()->add(0.004, 0.004)->getAmount();  // '10.01' (igual a add('0.004', '0.004'))
+```
+
+### Valor sempre na escala
+
+`getAmount()` devolve sempre a escala da instância, e o zero nunca sai negativo:
+`of('19.9')` → `'19.90'` (`format()` → `R$ 19,90`), `of(10)` → `'10.00'`,
+`withScale(4)` em `'1.23'` → `'1.2300'`, `of('0.00')->subtract('0.001')` → `'0.00'` (não `'-0.00'`).
 
 ```php
 use Puzl\PzCurr\Enum\PzCurrCurrencyEnum;

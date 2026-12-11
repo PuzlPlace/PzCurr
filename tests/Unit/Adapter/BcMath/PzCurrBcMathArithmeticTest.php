@@ -391,7 +391,7 @@ final class PzCurrBcMathArithmeticTest extends TestCase
         $m = (new PzCurrBcMath())->of('1.23', 'BRL')->withScale(4);
 
         $this->assertSame(4, $m->getScale());
-        $this->assertSame('1.23', $m->getAmount());
+        $this->assertSame('1.2300', $m->getAmount());
     }
 
     public function test_with_scale_decreases_precision_with_rounding(): void

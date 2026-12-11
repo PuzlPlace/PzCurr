@@ -30,7 +30,7 @@ final class PzCurrRoundingHelperTest extends TestCase
             'positive .5 scale 0'              => ['2.5',    0, '3'],
             'negative .5 scale 0'              => ['-2.5',   0, '-3'],
             'already at scale'                 => ['2.34',   2, '2.34'],
-            'no decimal'                       => ['2',      2, '2'],
+            'no decimal'                       => ['2',      2, '2.00'],
             'excess zeros do not change value' => ['2.340',  2, '2.34'],
             'large scale'                      => ['1.12345678905', 10, '1.1234567891'],
         ];
@@ -288,5 +288,14 @@ final class PzCurrRoundingHelperTest extends TestCase
         // FLOOR: em direção a −∞; -2.345 → -2.35
         $result = PzCurrRoundingHelper::round('-2.345', 2, PzCurrRoundingModeEnum::FLOOR);
         $this->assertSame('-2.35', $result);
+    }
+
+    public function test_result_always_has_the_scale_and_no_negative_zero(): void
+    {
+        $this->assertSame('19.90', PzCurrRoundingHelper::round('19.9', 2, PzCurrRoundingModeEnum::HALF_UP));
+        $this->assertSame('0.00', PzCurrRoundingHelper::round('-0.001', 2, PzCurrRoundingModeEnum::HALF_UP));
+        $this->assertSame('0.00', PzCurrRoundingHelper::round('-0.00', 2, PzCurrRoundingModeEnum::HALF_UP));
+        $this->assertSame('0', PzCurrRoundingHelper::round('-0.4', 0, PzCurrRoundingModeEnum::HALF_UP));
+        $this->assertSame('-0.01', PzCurrRoundingHelper::round('-0.005', 2, PzCurrRoundingModeEnum::HALF_UP));
     }
 }

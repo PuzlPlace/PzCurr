@@ -31,6 +31,9 @@ final class PzCurrBcMath extends PzCurrBase
     /** Dígitos extras nas operações intermediárias para evitar perda de precisão. */
     private const WORKING_SCALE_MARGIN = 10;
 
+    /** Dígitos significativos confiáveis de um float (IEEE 754 double). */
+    private const FLOAT_SIGNIFICANT_DIGITS = 15;
+
     /** Aceita sinal opcional, dígitos inteiros e decimais separados por ponto. */
     private const NUMERIC_PATTERN = '/^-?\d+(\.\d+)?$/';
 
@@ -79,10 +82,9 @@ final class PzCurrBcMath extends PzCurrBase
      *
      * Float é tratado conforme o modo STRICT:
      *  - STRICT ativado  → lança PzCurrFloatNotAllowedException.
-     *  - STRICT desativado (padrão) → converte para string da forma mais segura/determinística
-     *    possível via floatToString(), arredondando para a escala atual da instância. Isso
-     *    evita notação científica e dependência de `serialize_precision`, alinhado à recomendação
-     *    de "nunca confiar no último dígito de um float".
+     *  - STRICT desativado (padrão) → floatToString(): 15 dígitos significativos (o que o float
+     *    guarda de confiável), nunca menos casas que a escala da instância. Sem arredondar pela
+     *    escala: a conta e o arredondamento final são os mesmos de uma string.
      */
     private function scalarToString(string|int|float $value): string
     {
@@ -91,20 +93,36 @@ final class PzCurrBcMath extends PzCurrBase
                 throw PzCurrFloatNotAllowedException::forValue($value);
             }
 
-            $value = $this->floatToString($value);
+            $value = self::floatToString($value, $this->scale);
         }
 
         return $this->assertNumericString((string) $value);
     }
 
     /**
-     * Converte float para string decimal determinística, sem notação científica.
-     *
-     * Usa number_format com a escala atual e separador '.' (independente de locale).
+     * Float em string decimal sem notação científica nem ruído binário (`0.1 + 0.2` → `0.3`),
+     * com 15 dígitos significativos e pelo menos `$minDecimals` casas. Não arredonda pela escala:
+     * `0.004` continua `0.004` numa instância de 2 casas, como a string `'0.004'`.
      */
-    private function floatToString(float $value): string
+    public static function floatToString(float $value, int $minDecimals = 0): string
     {
-        return number_format($value, $this->scale, '.', '');
+        if (!is_finite($value)) {
+            throw PzCurrInvalidAmountException::forValue(var_export($value, true));
+        }
+
+        if ($value == 0.0) {
+            return '0';
+        }
+
+        $exponent = (int) floor(log10(abs($value)));
+        $decimals = max($minDecimals, self::FLOAT_SIGNIFICANT_DIGITS - 1 - $exponent, 0);
+        $text     = sprintf('%.' . $decimals . 'F', $value);
+
+        if (str_contains($text, '.')) {
+            $text = rtrim(rtrim($text, '0'), '.');
+        }
+
+        return $text === '-0' ? '0' : $text;
     }
 
     /**
@@ -148,7 +166,7 @@ final class PzCurrBcMath extends PzCurrBase
             $this->assertValidScale($scale);
         }
 
-        // Escala definida antes de normalizar o amount: floatToString() arredonda pela escala.
+        // Escala definida antes de normalizar o amount: floatToString() guarda ao menos essas casas.
         $this->scale  = $scale ?? $this->currency->scale;
         $normalized   = $this->scalarToString($amount);
         $this->amount = PzCurrRoundingHelper::round($normalized, $this->scale, $this->roundingMode);
@@ -231,7 +249,7 @@ final class PzCurrBcMath extends PzCurrBase
         $validated = $this->scalarToString($divisor);
         $this->assertNonZero($validated, 'mod');
 
-        $this->amount = bcmod($this->amount, $validated, $this->scale);
+        $this->amount = PzCurrRoundingHelper::round(bcmod($this->amount, $validated, $this->scale), $this->scale, $this->roundingMode);
 
         return $this;
     }
@@ -249,7 +267,7 @@ final class PzCurrBcMath extends PzCurrBase
     /** Nega o sinal do valor. */
     public function negated(): self
     {
-        $this->amount = bcmul($this->amount, '-1', $this->scale);
+        $this->amount = PzCurrRoundingHelper::round(bcmul($this->amount, '-1', $this->scale), $this->scale, $this->roundingMode);
 
         return $this;
     }

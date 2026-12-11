@@ -104,8 +104,8 @@ final class BcMathUseCaseTest extends TestCase
             ->withScale(4, PzCurrRoundingModeEnum::HALF_UP);
 
         $this->assertSame(4, $m->getScale());
-        // Após divide(3) → '3.33', withScale(4) → '3.33' (sem excesso a arredondar)
-        $this->assertSame('3.33', $m->getAmount());
+        // Após divide(3) → '3.33', withScale(4) completa as casas → '3.3300'
+        $this->assertSame('3.3300', $m->getAmount());
     }
 
     // -------------------------------------------------------------------------

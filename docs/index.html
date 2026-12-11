@@ -677,7 +677,8 @@
     <!-- FLOAT -->
     <section id="float">
       <h2>Float e modo STRICT</h2>
-      <p>Por padrão, <code>float</code> é aceito em <code>of</code>, <code>add</code>, <code>multiply</code>, etc., mas convertido para string de forma determinística (<code>number_format</code> na escala da instância). O ideal é sempre usar <strong>string</strong>: <code>'19.90'</code>.</p>
+      <p>Por padrão, <code>float</code> é aceito em <code>of</code>, <code>add</code>, <code>multiply</code>, etc., e convertido para string com os 15 dígitos significativos que o float guarda de confiável, sem o ruído binário (<code>0.1 + 0.2</code> vira <code>0.3</code>). O float não é arredondado pela escala antes da conta: <code>multiply(0.0165)</code> dá o mesmo que <code>multiply('0.0165')</code>. O ideal continua sendo <strong>string</strong>: <code>'19.90'</code>.</p>
+      <p><code>getAmount()</code> sempre devolve a escala completa e nunca zero negativo: <code>of('19.9')</code> → <code>'19.90'</code>, <code>of('0.00')->subtract('0.001')</code> → <code>'0.00'</code>.</p>
 
       <div class="callout callout-danger">
         <div class="callout-title">Nunca use toFloat() em cálculos</div>
